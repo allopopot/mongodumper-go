@@ -4,13 +4,17 @@ import (
 	"fmt"
 	"strings"
 
+	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
 )
 
 type ProgramModel struct {
-	activeView          string
-	connectionViewState ConnectionState
-	opsViewState        OpsState
+	activeView           string
+	width                int
+	height               int
+	connectionViewState  ConnectionState
+	opsViewState         OpsState
+	backupSelectionState BackupSelectionState
 }
 
 func (pm ProgramModel) Init() tea.Cmd {
@@ -20,12 +24,14 @@ func (pm ProgramModel) Init() tea.Cmd {
 func (pm ProgramModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	switch msg := msg.(type) {
-
 	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "ctrl+c", "q":
 			return pm, tea.Quit
 		}
+	case tea.WindowSizeMsg:
+		pm.height = msg.Height
+		pm.width = msg.Width
 	}
 
 	switch pm.activeView {
@@ -33,6 +39,8 @@ func (pm ProgramModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return ConnectionFormUpdate(pm, msg)
 	case "ops":
 		return OpsFormUpdate(pm, msg)
+	case "backup-selection":
+		return BackupSelectionUpdate(pm, msg)
 	}
 
 	return pm, nil
@@ -40,8 +48,8 @@ func (pm ProgramModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (pm ProgramModel) View() tea.View {
 
-	s := "// MongoDumper //"
-	s += strings.Repeat("/", 100)
+	s := fmt.Sprintf("// MongoDumper (%dx%d) //", pm.width, pm.height)
+	s += strings.Repeat("/", pm.width)
 	s += "\n\n"
 
 	switch pm.activeView {
@@ -49,6 +57,8 @@ func (pm ProgramModel) View() tea.View {
 		s += ConnectionFormView(pm)
 	case "ops":
 		s += OpsFormView(pm)
+	case "backup-selection":
+		s += BackupSelectionView(pm)
 	default:
 		s += fmt.Sprintf("Active View: %s", pm.activeView)
 	}
@@ -59,6 +69,9 @@ func (pm ProgramModel) View() tea.View {
 }
 
 func IntializeProgram() ProgramModel {
+	spn := spinner.New()
+	spn.Spinner = spinner.Meter
+
 	return ProgramModel{
 		activeView: "conn",
 		connectionViewState: ConnectionState{
@@ -69,6 +82,10 @@ func IntializeProgram() ProgramModel {
 			init: false,
 			form: OpsForm,
 			mode: "",
+		},
+		backupSelectionState: BackupSelectionState{
+			introspectState: "idle",
+			spinner:         spn,
 		},
 	}
 }
