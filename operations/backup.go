@@ -3,7 +3,7 @@ package operations
 import (
 	"bufio"
 	"context"
-	"mongodumpx/dbcontext"
+	"mongodumper-go/dbcontext"
 	"os"
 	"path/filepath"
 

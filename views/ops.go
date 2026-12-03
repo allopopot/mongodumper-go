@@ -1,0 +1,51 @@
+package views
+
+import (
+	tea "charm.land/bubbletea/v2"
+	"charm.land/huh/v2"
+)
+
+type OpsState struct {
+	init bool
+	form *huh.Form
+	mode string
+}
+
+var OpsForm = huh.NewForm(
+	huh.NewGroup(
+		huh.NewSelect[string]().Title("Select Operation Mode").Options(
+			huh.NewOption("Backup", "backup"),
+			huh.NewOption("Restore", "restore"),
+		).Key("mode"),
+	).Title("Operation Mode"),
+)
+
+func OpsFormUpdate(pm ProgramModel, msg tea.Msg) (tea.Model, tea.Cmd) {
+	if !pm.opsViewState.init {
+		pm.opsViewState.init = true
+		return pm, pm.opsViewState.form.Init()
+	}
+
+	form, cmd := pm.opsViewState.form.Update(msg)
+
+	if f, ok := form.(*huh.Form); ok {
+		pm.opsViewState.form = f
+	}
+
+	if pm.opsViewState.form.State == huh.StateCompleted {
+		pm.opsViewState.mode = pm.opsViewState.form.GetString("mode")
+		if pm.opsViewState.mode == "backup" {
+			pm.activeView = "backup-selection"
+			return pm, cmd
+		}
+		if pm.opsViewState.mode == "restore" {
+			pm.activeView = "restore-selection"
+		}
+	}
+
+	return pm, cmd
+}
+
+func OpsFormView(pm ProgramModel) string {
+	return pm.opsViewState.form.View()
+}
