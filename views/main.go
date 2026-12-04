@@ -2,7 +2,6 @@ package views
 
 import (
 	"fmt"
-	"strings"
 
 	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
@@ -48,9 +47,7 @@ func (pm ProgramModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (pm ProgramModel) View() tea.View {
 
-	s := fmt.Sprintf("// MongoDumper (%dx%d) //", pm.width, pm.height)
-	s += strings.Repeat("/", pm.width)
-	s += "\n\n"
+	s := RenderAppTitle(pm.width, pm.height)
 
 	switch pm.activeView {
 	case "conn":
@@ -82,6 +79,7 @@ func IntializeProgram() ProgramModel {
 			init: false,
 			form: OpsForm,
 			mode: "",
+			path: "./backups",
 		},
 		backupSelectionState: BackupSelectionState{
 			introspectState: "idle",

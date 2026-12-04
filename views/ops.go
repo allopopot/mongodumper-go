@@ -1,6 +1,8 @@
 package views
 
 import (
+	"errors"
+
 	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"
 )
@@ -9,6 +11,7 @@ type OpsState struct {
 	init bool
 	form *huh.Form
 	mode string
+	path string
 }
 
 var OpsForm = huh.NewForm(
@@ -17,6 +20,17 @@ var OpsForm = huh.NewForm(
 			huh.NewOption("Backup", "backup"),
 			huh.NewOption("Restore", "restore"),
 		).Key("mode"),
+		huh.NewFilePicker().Title("Select Path").
+			DirAllowed(true).
+			FileAllowed(false).
+			CurrentDirectory(".").
+			Key("path").
+			Validate(func(s string) error {
+				if len(s) == 0 {
+					return errors.New("Please select a path.")
+				}
+				return nil
+			}),
 	).Title("Operation Mode"),
 )
 
@@ -34,6 +48,7 @@ func OpsFormUpdate(pm ProgramModel, msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	if pm.opsViewState.form.State == huh.StateCompleted {
 		pm.opsViewState.mode = pm.opsViewState.form.GetString("mode")
+		pm.opsViewState.path = pm.opsViewState.form.GetString("path")
 		if pm.opsViewState.mode == "backup" {
 			pm.activeView = "backup-selection"
 			pm.backupSelectionState.introspectState = "running"
