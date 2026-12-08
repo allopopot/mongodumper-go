@@ -7,8 +7,7 @@ import (
 	"charm.land/lipgloss/v2"
 )
 
-// var headerColor = lipgloss.Blend1D(10, lipgloss.Green, lipgloss.Blue)
-// var headerStyle = lipgloss.NewStyle().BorderForegroundBlend(header)
+var highlightStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#00b8a1")).Bold(true)
 
 func RenderAppTitle(width int, height int) string {
 	var sdx strings.Builder

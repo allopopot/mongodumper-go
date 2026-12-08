@@ -82,8 +82,12 @@ func IntializeProgram() ProgramModel {
 			path: "./backups",
 		},
 		backupSelectionState: BackupSelectionState{
-			introspectState: "idle",
-			spinner:         spn,
+			introspectState:  "idle",
+			spinner:          spn,
+			introspectResult: nil,
+			databaseCursor:   0,
+			collectionCursor: 0,
+			columnCursor:     1,
 		},
 	}
 }

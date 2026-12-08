@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"mongodumper-go/operations"
+	"slices"
 	"strings"
 
 	"charm.land/bubbles/v2/spinner"
@@ -11,23 +12,94 @@ import (
 	"charm.land/lipgloss/v2"
 )
 
-type IntrospectionCompleteMsg map[string][]string
+type IntrospectionCompleteMsg []IntrospectResult
+
+type IntrospectResult struct {
+	database    string
+	selected    bool
+	collections []IntrospectResultCollections
+}
+
+type IntrospectResultCollections struct {
+	name     string
+	selected bool
+}
 
 type BackupSelectionState struct {
 	introspectState  string
 	introspectResult IntrospectionCompleteMsg
 	spinner          spinner.Model
+	databaseCursor   int
+	collectionCursor int
+	columnCursor     int
 }
 
 func BackupSelectionUpdate(pm ProgramModel, msg tea.Msg) (tea.Model, tea.Cmd) {
+	pmd := &pm.backupSelectionState
 	switch msg := msg.(type) {
 	case IntrospectionCompleteMsg:
-		pm.backupSelectionState.introspectResult = msg
-		pm.backupSelectionState.introspectState = "complete"
+		pmd.introspectResult = msg
+		pmd.introspectState = "complete"
+	case tea.KeyPressMsg:
+		switch msg.String() {
+		case "up":
+			if pmd.columnCursor == 1 {
+				if pmd.databaseCursor != 0 {
+					pmd.databaseCursor--
+					pmd.collectionCursor = 0
+				}
+			}
+			if pmd.columnCursor == 2 {
+				if pmd.collectionCursor != 0 {
+					pmd.collectionCursor--
+				}
+			}
+		case "down":
+			if pmd.columnCursor == 1 {
+				if pmd.databaseCursor < len(pmd.introspectResult)-1 {
+					pmd.databaseCursor++
+					pmd.collectionCursor = 0
+				}
+			}
+			if pmd.columnCursor == 2 {
+				if pmd.collectionCursor < len(pmd.introspectResult[pmd.databaseCursor].collections)-1 {
+					pmd.collectionCursor++
+				}
+			}
+		case "space":
+			if pmd.columnCursor == 1 {
+				pmd.introspectResult[pmd.databaseCursor].selected = !pmd.introspectResult[pmd.databaseCursor].selected
+				db := &pmd.introspectResult[pmd.databaseCursor]
+				for adx := range db.collections {
+					db.collections[adx].selected = db.selected
+				}
+			}
+			if pmd.columnCursor == 2 {
+				pmd.introspectResult[pmd.databaseCursor].collections[pmd.collectionCursor].selected =
+					!pmd.introspectResult[pmd.databaseCursor].collections[pmd.collectionCursor].selected
+				anySelected := slices.ContainsFunc(pmd.introspectResult[pmd.databaseCursor].collections, func(c IntrospectResultCollections) bool {
+					return c.selected
+				})
+				pmd.introspectResult[pmd.databaseCursor].selected = anySelected
+			}
+		case "right":
+			pmd.columnCursor = 2
+		case "left":
+			pmd.columnCursor = 1
+		case "a":
+			SelectAll(&pm, true)
+		case "d":
+			SelectAll(&pm, false)
+		}
 	}
-	sUpdate, cmd := pm.backupSelectionState.spinner.Update(msg)
-	pm.backupSelectionState.spinner = sUpdate
-	return pm, cmd
+
+	if pmd.introspectState != "complete" {
+		sUpdate, cmd := pmd.spinner.Update(msg)
+		pmd.spinner = sUpdate
+		return pm, cmd
+	}
+
+	return pm, nil
 }
 
 func BackupSelectionView(pm ProgramModel) string {
@@ -36,30 +108,107 @@ func BackupSelectionView(pm ProgramModel) string {
 	}
 
 	leftPaneContent := strings.Builder{}
+	rightPaneContent := strings.Builder{}
 	leftPaneContent.WriteString("Select Database\n\n")
+	rightPaneContent.WriteString("Select Collections\n\n")
 
-	for adx, _ := range pm.backupSelectionState.introspectResult {
-		fmt.Fprintf(&leftPaneContent, "- %s\n", adx)
+	for adx, adv := range pm.backupSelectionState.introspectResult {
+		isSelected := func() string {
+			if adv.selected {
+				return "[/]"
+			} else {
+				return "[ ]"
+			}
+		}()
+
+		if adx == pm.backupSelectionState.databaseCursor {
+			s := fmt.Sprintf("%s %s\n", isSelected, adv.database)
+			s = highlightStyle.Render(s)
+			s = strings.Trim(s, " ")
+			fmt.Fprint(&leftPaneContent, s)
+
+			for bdx, bdv := range adv.collections {
+				isSelected := func() string {
+					if bdv.selected {
+						return "[/]"
+					} else {
+						return "[ ]"
+					}
+				}()
+				d := fmt.Sprintf("%s %s\n", isSelected, bdv.name)
+				if bdx == pm.backupSelectionState.collectionCursor && pm.backupSelectionState.columnCursor == 2 {
+					d = highlightStyle.Render(d)
+					d = strings.Trim(d, " ")
+				}
+				fmt.Fprint(&rightPaneContent, d)
+			}
+		} else {
+			fmt.Fprintf(&leftPaneContent, "%s %s\n", isSelected, adv.database)
+		}
 	}
 
 	leftPane := lipgloss.NewStyle().
-		Height(pm.height-3).
+		Height(pm.height-4).
 		Width(int(math.Round(float64(pm.width)*float64(0.4)))).
 		Border(lipgloss.RoundedBorder()).
-		Padding(0, 1, 0, 1).
-		Render(leftPaneContent.String())
+		Padding(0, 1, 0, 1)
 
 	rightPane := lipgloss.NewStyle().
-		Height(pm.height-3).
+		Height(pm.height-4).
 		Width(int(math.Round(float64(pm.width)*float64(0.6)))).
 		Border(lipgloss.RoundedBorder()).
-		Padding(0, 1, 0, 1).
-		Render("Hello World")
+		Padding(0, 1, 0, 1)
 
-	return lipgloss.JoinHorizontal(lipgloss.Top, leftPane, rightPane)
+	switch pm.backupSelectionState.columnCursor {
+	case 1:
+		leftPane = leftPane.BorderForeground(lipgloss.Color("#00b8a1"))
+	case 2:
+		rightPane = rightPane.BorderForeground(lipgloss.Color("#00b8a1"))
+	}
+
+	legendString := "\n [left/right] Select Columns    [up/down] Selection    [a/d] Select/Deselect All    [space] Select"
+	return lipgloss.JoinHorizontal(lipgloss.Center, leftPane.Render(leftPaneContent.String()), rightPane.Render(rightPaneContent.String())) +
+		legendString
 }
 
 func IntropsectExecute() tea.Msg {
 	ax := operations.Introspect()
-	return IntrospectionCompleteMsg(ax)
+
+	var bx []IntrospectResult
+
+	for adx, adv := range ax {
+		cx := IntrospectResult{
+			database: adx,
+			selected: false,
+		}
+
+		for _, bdv := range adv {
+			cx.collections = append(cx.collections, IntrospectResultCollections{
+				name:     bdv,
+				selected: false,
+			})
+		}
+
+		bx = append(bx, cx)
+	}
+
+	return IntrospectionCompleteMsg(bx)
+}
+
+func SelectAll(pm *ProgramModel, selection bool) {
+	pmd := &pm.backupSelectionState
+	switch pmd.columnCursor {
+	case 1:
+		for adx, _ := range pmd.introspectResult {
+			pmd.introspectResult[adx].selected = selection
+			for bdx, _ := range pmd.introspectResult[adx].collections {
+				pmd.introspectResult[adx].collections[bdx].selected = selection
+			}
+		}
+	case 2:
+		pmd.introspectResult[pmd.databaseCursor].selected = selection
+		for adx, _ := range pmd.introspectResult[pmd.databaseCursor].collections {
+			pmd.introspectResult[pmd.databaseCursor].collections[adx].selected = selection
+		}
+	}
 }
