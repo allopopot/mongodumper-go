@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"charm.land/bubbles/v2/progress"
 	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -18,11 +19,17 @@ type IntrospectResult struct {
 	database    string
 	selected    bool
 	collections []IntrospectResultCollections
+	backupcount int
+	totalcount  int
+	prgElement  progress.Model
 }
 
 type IntrospectResultCollections struct {
-	name     string
-	selected bool
+	name        string
+	selected    bool
+	backupcount int
+	totalcount  int
+	prgElement  progress.Model
 }
 
 type BackupSelectionState struct {
@@ -90,6 +97,14 @@ func BackupSelectionUpdate(pm ProgramModel, msg tea.Msg) (tea.Model, tea.Cmd) {
 			SelectAll(&pm, true)
 		case "d":
 			SelectAll(&pm, false)
+		case "enter":
+			anySelected := slices.ContainsFunc(pmd.introspectResult, func(c IntrospectResult) bool {
+				return c.selected
+			})
+			if anySelected {
+				pm.activeView = "backup-progression"
+				pm.backupProgressionState.viewport.SetContentLines(backupProgressionRows(pm))
+			}
 		}
 	}
 
@@ -167,7 +182,7 @@ func BackupSelectionView(pm ProgramModel) string {
 	}
 
 	legendString := "\n [left/right] Select Columns    [up/down] Selection    [a/d] Select/Deselect All    [space] Select"
-	return lipgloss.JoinHorizontal(lipgloss.Center, leftPane.Render(leftPaneContent.String()), rightPane.Render(rightPaneContent.String())) +
+	return lipgloss.JoinHorizontal(lipgloss.Top, leftPane.Render(leftPaneContent.String()), rightPane.Render(rightPaneContent.String())) +
 		legendString
 }
 

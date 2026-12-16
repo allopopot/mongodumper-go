@@ -4,16 +4,18 @@ import (
 	"fmt"
 
 	"charm.land/bubbles/v2/spinner"
+	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 )
 
 type ProgramModel struct {
-	activeView           string
-	width                int
-	height               int
-	connectionViewState  ConnectionState
-	opsViewState         OpsState
-	backupSelectionState BackupSelectionState
+	activeView             string
+	width                  int
+	height                 int
+	connectionViewState    ConnectionState
+	opsViewState           OpsState
+	backupSelectionState   BackupSelectionState
+	backupProgressionState BackupProgressionState
 }
 
 func (pm ProgramModel) Init() tea.Cmd {
@@ -31,6 +33,8 @@ func (pm ProgramModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		pm.height = msg.Height
 		pm.width = msg.Width
+		pm.backupProgressionState.viewport.SetWidth(msg.Width)
+		pm.backupProgressionState.viewport.SetHeight(msg.Height - 6)
 	}
 
 	switch pm.activeView {
@@ -40,6 +44,8 @@ func (pm ProgramModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return OpsFormUpdate(pm, msg)
 	case "backup-selection":
 		return BackupSelectionUpdate(pm, msg)
+	case "backup-progression":
+		return BackupProgressionUpdate(pm, msg)
 	}
 
 	return pm, nil
@@ -56,6 +62,8 @@ func (pm ProgramModel) View() tea.View {
 		s += OpsFormView(pm)
 	case "backup-selection":
 		s += BackupSelectionView(pm)
+	case "backup-progression":
+		s += BackupProgressionView(pm)
 	default:
 		s += fmt.Sprintf("Active View: %s", pm.activeView)
 	}
@@ -88,6 +96,9 @@ func IntializeProgram() ProgramModel {
 			databaseCursor:   0,
 			collectionCursor: 0,
 			columnCursor:     1,
+		},
+		backupProgressionState: BackupProgressionState{
+			viewport: viewport.New(),
 		},
 	}
 }
