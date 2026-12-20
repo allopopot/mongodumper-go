@@ -10,7 +10,9 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
-func BackupCollection(database string, collection string, outputDir string) {
+func BackupCollection(database string, collection string, outputDir string, onProgress func(bc int, tc int)) {
+	count := 0
+
 	databaseDir := filepath.Join(outputDir, database)
 	if err := os.MkdirAll(databaseDir, 0o755); err != nil {
 		panic(err)
@@ -21,6 +23,12 @@ func BackupCollection(database string, collection string, outputDir string) {
 		panic(err)
 	}
 	defer file.Close()
+
+	doccount, err := dbcontext.DB.Database(database).Collection(collection).CountDocuments(context.TODO(), bson.D{})
+	if err != nil {
+		return
+	}
+	onProgress(count, int(doccount))
 
 	cursor, err := dbcontext.DB.Database(database).Collection(collection).Find(context.TODO(), bson.D{})
 	if err != nil {
@@ -35,7 +43,6 @@ func BackupCollection(database string, collection string, outputDir string) {
 		panic(err)
 	}
 
-	count := 0
 	for cursor.Next(context.TODO()) {
 		jsonBytes, err := bson.MarshalExtJSON(cursor.Current, true, false)
 		if err != nil {
@@ -54,6 +61,7 @@ func BackupCollection(database string, collection string, outputDir string) {
 			panic(err)
 		}
 		count++
+		onProgress(count, int(doccount))
 	}
 	if err := cursor.Err(); err != nil {
 		return

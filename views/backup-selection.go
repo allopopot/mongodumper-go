@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	"charm.land/bubbles/v2/progress"
 	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -19,9 +18,6 @@ type IntrospectResult struct {
 	database    string
 	selected    bool
 	collections []IntrospectResultCollections
-	backupcount int
-	totalcount  int
-	prgElement  progress.Model
 }
 
 type IntrospectResultCollections struct {
@@ -29,7 +25,6 @@ type IntrospectResultCollections struct {
 	selected    bool
 	backupcount int
 	totalcount  int
-	prgElement  progress.Model
 }
 
 type BackupSelectionState struct {
@@ -104,6 +99,7 @@ func BackupSelectionUpdate(pm ProgramModel, msg tea.Msg) (tea.Model, tea.Cmd) {
 			if anySelected {
 				pm.activeView = "backup-progression"
 				pm.backupProgressionState.viewport.SetContentLines(backupProgressionRows(pm))
+				return pm, tea.Batch(backupProgressionTicker(), pm.backupExecute)
 			}
 		}
 	}
