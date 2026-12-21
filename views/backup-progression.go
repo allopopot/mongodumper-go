@@ -25,8 +25,7 @@ type tickMsg time.Time
 type backupCompleteMsg struct{}
 
 type BackupProgressionState struct {
-	viewport   viewport.Model
-	isComplete bool
+	viewport viewport.Model
 }
 
 func BackupProgressionUpdate(pm ProgramModel, msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -36,7 +35,7 @@ func BackupProgressionUpdate(pm ProgramModel, msg tea.Msg) (tea.Model, tea.Cmd) 
 	case tickMsg:
 		cmd = append(cmd, backupProgressionTicker())
 	case backupCompleteMsg:
-		pm.backupProgressionState.isComplete = true
+		pm.activeView = "complete"
 	}
 	pm.backupProgressionState.viewport.SetContentLines(backupProgressionRows(pm))
 	pm.backupProgressionState.viewport, cmdx = pm.backupProgressionState.viewport.Update(msg)
@@ -47,15 +46,8 @@ func BackupProgressionUpdate(pm ProgramModel, msg tea.Msg) (tea.Model, tea.Cmd) 
 }
 
 func BackupProgressionView(pm ProgramModel) string {
-	a := ""
-	if pm.backupProgressionState.isComplete {
-		c := "//// BACKUP COMPLETE ////"
-		b := strings.Repeat("/", pm.width)
-		a = fmt.Sprintf("%s%s\n", c, b)
-	}
 	return lipgloss.JoinVertical(
 		lipgloss.Left,
-		a,
 		backupProgressionHeader(pm),
 		pm.backupProgressionState.viewport.View(),
 	)

@@ -46,6 +46,8 @@ func (pm ProgramModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return BackupSelectionUpdate(pm, msg)
 	case "backup-progression":
 		return BackupProgressionUpdate(pm, msg)
+	case "complete":
+		return CompleteUpdate(pm, msg)
 	}
 
 	return pm, nil
@@ -64,6 +66,8 @@ func (pm ProgramModel) View() tea.View {
 		s += BackupSelectionView(pm)
 	case "backup-progression":
 		s += BackupProgressionView(pm)
+	case "complete":
+		s += CompleteView(pm)
 	default:
 		s += fmt.Sprintf("Active View: %s", pm.activeView)
 	}
