@@ -56,6 +56,8 @@ func OpsFormUpdate(pm ProgramModel, msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if pm.opsViewState.mode == "restore" {
 			pm.activeView = "restore-selection"
+			pm.restoreSelectionState.retrospectState = "running"
+			return pm, tea.Batch(pm.RetrospectExecute, pm.restoreSelectionState.spinner.Tick)
 		}
 	}
 

@@ -16,6 +16,7 @@ type ProgramModel struct {
 	opsViewState           OpsState
 	backupSelectionState   BackupSelectionState
 	backupProgressionState BackupProgressionState
+	restoreSelectionState  RestoreSelectionState
 }
 
 func (pm ProgramModel) Init() tea.Cmd {
@@ -48,6 +49,8 @@ func (pm ProgramModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return BackupProgressionUpdate(pm, msg)
 	case "complete":
 		return CompleteUpdate(pm, msg)
+	case "restore-selection":
+		return RestoreSelectionUpdate(pm, msg)
 	}
 
 	return pm, nil
@@ -68,6 +71,8 @@ func (pm ProgramModel) View() tea.View {
 		s += BackupProgressionView(pm)
 	case "complete":
 		s += CompleteView(pm)
+	case "restore-selection":
+		s += RestoreSelectionView(pm)
 	default:
 		s += fmt.Sprintf("Active View: %s", pm.activeView)
 	}
@@ -103,6 +108,10 @@ func IntializeProgram() ProgramModel {
 		},
 		backupProgressionState: BackupProgressionState{
 			viewport: viewport.New(),
+		},
+		restoreSelectionState: RestoreSelectionState{
+			spinner:         spn,
+			retrospectState: "idle",
 		},
 	}
 }
