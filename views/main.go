@@ -9,14 +9,15 @@ import (
 )
 
 type ProgramModel struct {
-	activeView             string
-	width                  int
-	height                 int
-	connectionViewState    ConnectionState
-	opsViewState           OpsState
-	backupSelectionState   BackupSelectionState
-	backupProgressionState BackupProgressionState
-	restoreSelectionState  RestoreSelectionState
+	activeView              string
+	width                   int
+	height                  int
+	connectionViewState     ConnectionState
+	opsViewState            OpsState
+	backupSelectionState    BackupSelectionState
+	backupProgressionState  BackupProgressionState
+	restoreSelectionState   RestoreSelectionState
+	restoreProgressionState RestoreProgressionState
 }
 
 func (pm ProgramModel) Init() tea.Cmd {
@@ -36,6 +37,8 @@ func (pm ProgramModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		pm.width = msg.Width
 		pm.backupProgressionState.viewport.SetWidth(msg.Width)
 		pm.backupProgressionState.viewport.SetHeight(msg.Height - 6)
+		pm.restoreProgressionState.viewport.SetWidth(msg.Width)
+		pm.restoreProgressionState.viewport.SetHeight(msg.Height - 6)
 	}
 
 	switch pm.activeView {
@@ -51,6 +54,8 @@ func (pm ProgramModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return CompleteUpdate(pm, msg)
 	case "restore-selection":
 		return RestoreSelectionUpdate(pm, msg)
+	case "restore-progression":
+		return RestoreProgressionUpdate(pm, msg)
 	}
 
 	return pm, nil
@@ -73,6 +78,8 @@ func (pm ProgramModel) View() tea.View {
 		s += CompleteView(pm)
 	case "restore-selection":
 		s += RestoreSelectionView(pm)
+	case "restore-progression":
+		s += RestoreProgressionView(pm)
 	default:
 		s += fmt.Sprintf("Active View: %s", pm.activeView)
 	}
@@ -110,8 +117,14 @@ func IntializeProgram() ProgramModel {
 			viewport: viewport.New(),
 		},
 		restoreSelectionState: RestoreSelectionState{
-			spinner:         spn,
-			retrospectState: "idle",
+			spinner:          spn,
+			retrospectState:  "idle",
+			databaseCursor:   0,
+			collectionCursor: 0,
+			columnCursor:     1,
+		},
+		restoreProgressionState: RestoreProgressionState{
+			viewport: viewport.New(),
 		},
 	}
 }
