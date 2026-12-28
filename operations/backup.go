@@ -6,6 +6,7 @@ import (
 	"mongodumper-go/dbcontext"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
@@ -71,6 +72,48 @@ func BackupCollection(database string, collection string, outputDir string, onPr
 		panic(err)
 	}
 	if err := writer.Flush(); err != nil {
+		panic(err)
+	}
+
+	backupIndexes(database, collection, filepath.Join(databaseDir, collection+".json"))
+}
+
+func backupIndexes(database string, collection string, dataFilePath string) {
+	cursor, err := dbcontext.DB.Database(database).Collection(collection).Indexes().List(context.TODO())
+	if err != nil {
+		return
+	}
+	defer cursor.Close(context.TODO())
+
+	var sb strings.Builder
+	sb.WriteString("[\n")
+	count := 0
+	for cursor.Next(context.TODO()) {
+		var spec struct {
+			Name string `bson:"name"`
+		}
+		if err := bson.Unmarshal(cursor.Current, &spec); err == nil && spec.Name == "_id" {
+			continue
+		}
+
+		jsonBytes, err := bson.MarshalExtJSON(cursor.Current, true, false)
+		if err != nil {
+			panic(err)
+		}
+
+		if count > 0 {
+			sb.WriteString(",")
+		}
+		sb.Write(jsonBytes)
+		sb.WriteString("\n")
+		count++
+	}
+	if err := cursor.Err(); err != nil {
+		return
+	}
+	sb.WriteString("]\n")
+
+	if err := os.WriteFile(indexesFilePath(dataFilePath), []byte(sb.String()), 0o644); err != nil {
 		panic(err)
 	}
 }

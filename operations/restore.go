@@ -10,6 +10,7 @@ import (
 	"mongodumper-go/dbcontext"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -19,6 +20,10 @@ import (
 const restoreBatchSize = 1000
 
 const duplicateKeyErrorCode = 11000
+
+const indexAlreadyExistsErrorCode = 68
+
+const indexOptionsConflictErrorCode = 86
 
 func RestoreCollection(filePath string, database string, collection string, onProgress func(rc int, tc int)) {
 	file, err := os.Open(filepath.Join(filePath))
@@ -85,6 +90,55 @@ func RestoreCollection(filePath string, database string, collection string, onPr
 	if _, err := decoder.Token(); err != nil {
 		panic(fmt.Errorf("reading end of %s: %w", filePath, err))
 	}
+
+	restoreIndexes(filePath, database, collection)
+}
+
+func restoreIndexes(filePath string, database string, collection string) {
+	path := indexesFilePath(filePath)
+
+	file, err := os.Open(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return // Backups made before indexes were backed up have no sidecar file.
+	}
+	if err != nil {
+		panic(err)
+	}
+	defer file.Close()
+
+	decoder := json.NewDecoder(bufio.NewReaderSize(file, 1<<20))
+
+	tok, err := decoder.Token()
+	if err != nil {
+		panic(fmt.Errorf("reading %s: %w", path, err))
+	}
+	if delim, ok := tok.(json.Delim); !ok || delim != '[' {
+		panic(fmt.Errorf("%s: expected JSON array, got %v", path, tok))
+	}
+
+	for decoder.More() {
+		var raw json.RawMessage
+		if err := decoder.Decode(&raw); err != nil {
+			panic(fmt.Errorf("decoding %s: %w", path, err))
+		}
+
+		var spec bson.Raw
+		if err := bson.UnmarshalExtJSON(raw, true, &spec); err != nil {
+			panic(fmt.Errorf("parsing index in %s: %w", path, err))
+		}
+
+		cmd := bson.D{
+			{Key: "createIndexes", Value: collection},
+			{Key: "indexes", Value: bson.A{spec}},
+		}
+		if err := dbcontext.DB.Database(database).RunCommand(context.TODO(), cmd).Err(); err != nil && !isIndexExistsError(err) {
+			panic(fmt.Errorf("creating indexes on %s.%s: %w", database, collection, err))
+		}
+	}
+
+	if _, err := decoder.Token(); err != nil {
+		panic(fmt.Errorf("reading end of %s: %w", path, err))
+	}
 }
 
 func countJSONDocuments(file *os.File) (int, error) {
@@ -131,4 +185,20 @@ func onlyDuplicateKeyErrors(err error) bool {
 		}
 	}
 	return true
+}
+
+func indexesFilePath(dataFilePath string) string {
+	return strings.TrimSuffix(dataFilePath, ".json") + ".indexes.json"
+}
+
+func isIndexExistsError(err error) bool {
+	var ce mongo.CommandError
+	if !errors.As(err, &ce) {
+		var cePtr *mongo.CommandError
+		if !errors.As(err, &cePtr) || cePtr == nil {
+			return false
+		}
+		ce = *cePtr
+	}
+	return ce.Code == indexAlreadyExistsErrorCode || ce.Code == indexOptionsConflictErrorCode
 }

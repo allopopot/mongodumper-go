@@ -218,12 +218,23 @@ func (pm *ProgramModel) RetrospectExecute() tea.Msg {
 			name: dbName,
 		}
 
+		fileNames := make(map[string]bool, len(files))
+		for _, file := range files {
+			fileNames[file.Name()] = true
+		}
+
 		for _, file := range files {
 			if file.IsDir() {
 				continue
 			}
 			if strings.ToLower(filepath.Ext(file.Name())) != ".json" {
 				continue
+			}
+			if strings.HasSuffix(strings.ToLower(file.Name()), ".indexes.json") {
+				dataFile := file.Name()[:len(file.Name())-len(".indexes.json")] + ".json"
+				if fileNames[dataFile] {
+					continue
+				}
 			}
 
 			collectionName := strings.TrimSuffix(file.Name(), filepath.Ext(file.Name()))
