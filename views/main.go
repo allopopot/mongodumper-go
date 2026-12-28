@@ -12,7 +12,6 @@ type ProgramModel struct {
 	activeView              string
 	width                   int
 	height                  int
-	connectionViewState     ConnectionState
 	opsViewState            OpsState
 	backupSelectionState    BackupSelectionState
 	backupProgressionState  BackupProgressionState
@@ -42,8 +41,6 @@ func (pm ProgramModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 
 	switch pm.activeView {
-	case "conn":
-		return ConnectionFormUpdate(pm, msg)
 	case "ops":
 		return OpsFormUpdate(pm, msg)
 	case "backup-selection":
@@ -66,8 +63,6 @@ func (pm ProgramModel) View() tea.View {
 	s := RenderAppTitle(pm.width, pm.height)
 
 	switch pm.activeView {
-	case "conn":
-		s += ConnectionFormView(pm)
 	case "ops":
 		s += OpsFormView(pm)
 	case "backup-selection":
@@ -94,11 +89,7 @@ func IntializeProgram() ProgramModel {
 	spn.Spinner = spinner.Meter
 
 	return ProgramModel{
-		activeView: "conn",
-		connectionViewState: ConnectionState{
-			init: false,
-			form: ConnectionForm,
-		},
+		activeView: "ops",
 		opsViewState: OpsState{
 			init: false,
 			form: OpsForm,
