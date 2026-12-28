@@ -134,7 +134,13 @@ func RestoreSelectionView(pm ProgramModel) string {
 	leftPaneContent.WriteString("Select Database\n\n")
 	rightPaneContent.WriteString("Select Collections\n\n")
 
+	visible := paneItemCapacity(pm)
+	dbStart, dbEnd := scrollWindow(pm.restoreSelectionState.databaseCursor, len(pm.restoreSelectionState.result), visible)
+
 	for adx, adv := range pm.restoreSelectionState.result {
+		if adx < dbStart || adx >= dbEnd {
+			continue
+		}
 		isSelected := func() string {
 			if adv.selected {
 				return "[/]"
@@ -149,7 +155,9 @@ func RestoreSelectionView(pm ProgramModel) string {
 			s = strings.Trim(s, " ")
 			fmt.Fprint(&leftPaneContent, s)
 
-			for bdx, bdv := range adv.collections {
+			collStart, collEnd := scrollWindow(pm.restoreSelectionState.collectionCursor, len(adv.collections), visible)
+			for bdx := collStart; bdx < collEnd; bdx++ {
+				bdv := adv.collections[bdx]
 				isSelected := func() string {
 					if bdv.selected {
 						return "[/]"

@@ -123,7 +123,13 @@ func BackupSelectionView(pm ProgramModel) string {
 	leftPaneContent.WriteString("Select Database\n\n")
 	rightPaneContent.WriteString("Select Collections\n\n")
 
+	visible := paneItemCapacity(pm)
+	dbStart, dbEnd := scrollWindow(pm.backupSelectionState.databaseCursor, len(pm.backupSelectionState.introspectResult), visible)
+
 	for adx, adv := range pm.backupSelectionState.introspectResult {
+		if adx < dbStart || adx >= dbEnd {
+			continue
+		}
 		isSelected := func() string {
 			if adv.selected {
 				return "[/]"
@@ -138,7 +144,9 @@ func BackupSelectionView(pm ProgramModel) string {
 			s = strings.Trim(s, " ")
 			fmt.Fprint(&leftPaneContent, s)
 
-			for bdx, bdv := range adv.collections {
+			collStart, collEnd := scrollWindow(pm.backupSelectionState.collectionCursor, len(adv.collections), visible)
+			for bdx := collStart; bdx < collEnd; bdx++ {
+				bdv := adv.collections[bdx]
 				isSelected := func() string {
 					if bdv.selected {
 						return "[/]"
